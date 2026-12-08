@@ -1,0 +1,1 @@
+Git records the history of a project as a series of commits. Each commit stores a snapshot of the tracked files and a pointer to its parent. Branches are just movable names for commits, which makes creating and switching them cheap.

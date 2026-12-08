@@ -1,0 +1,1 @@
+Data structures are important for efficient programming and every student must learn them well.

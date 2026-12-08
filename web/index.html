@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>minhash.lsh — find similar documents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff8e0;--ink:#161718;--card:#fffcee;--mute:#6b6650;--line:#161718;--hi:#ffd84d;--r:26px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Manrope,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg);
+ background-image:radial-gradient(circle,#16171833 1.6px,transparent 1.8px);background-size:64px 64px;background-position:20px 20px;line-height:1.5}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 4vw}
+.logo{font-weight:800;font-size:21px;letter-spacing:-.5px}
+.logo i{font-style:normal;margin-right:6px}
+.names{font-size:12px;color:var(--mute)}
+.hero{text-align:center;padding:2vh 4vw 3vh;max-width:980px;margin:auto}
+.hero h1{font-size:clamp(38px,6.5vw,84px);line-height:1;letter-spacing:-.045em;font-weight:800;margin:0 0 14px}
+.hero h1 .serif{font-size:1.08em;letter-spacing:-.02em}
+.hero p{max-width:640px;margin:0 auto;font-size:17px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border:0;border-radius:46px;
+ padding:11px 14px 11px 22px;font:700 14px Manrope,sans-serif;cursor:pointer;transition:transform .15s}
+.pill:hover{transform:translateY(-2px)}
+.pill .ar{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--bg);font-size:13px}
+.pill.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink);padding:9px 18px}
+.pill.ghost.on{background:var(--ink);color:var(--bg)}
+.pill.big{font-size:16px;padding:14px 16px 14px 28px;width:100%;justify-content:space-between}
+.pill:disabled{opacity:.35;cursor:default;transform:none}
+.app{max-width:1380px;margin:auto;padding:0 3vw 8vh}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+@media(max-width:960px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+h2{font-size:21px;margin:0 0 10px;letter-spacing:-.03em;font-weight:800}
+h3{font-size:15px;margin:16px 0 6px;font-weight:800}
+label{display:block;font-size:13px;margin-top:12px;font-weight:500}
+label b{background:var(--hi);padding:0 8px;border-radius:10px}
+input[type=range]{width:100%;accent-color:var(--ink);margin-top:5px}
+textarea{width:100%;height:90px;font:12px/1.5 Manrope,sans-serif;background:#fff;border:1.5px solid var(--ink);border-radius:14px;padding:10px;resize:vertical;color:var(--ink)}
+select{font:600 14px Manrope;padding:8px 14px;border-radius:30px;border:1.5px solid var(--ink);background:#fff;margin-bottom:10px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 10px}
+.drop{border:2px dashed var(--ink);border-radius:20px;padding:22px 10px;text-align:center;cursor:pointer;background:#fff;font-weight:700;font-size:14px}
+.drop.over{background:var(--hi)}
+.drop small{display:block;font-weight:500;color:var(--mute);font-size:12px;margin-top:3px}
+.dl{list-style:none;margin:10px 0 0;padding:0;max-height:210px;overflow:auto}
+.dl li{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:16px;background:#fff;padding:6px 8px 6px 12px;margin-bottom:6px;font-size:13px}
+.dl li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl li em{font-style:normal;color:var(--mute);font-size:11px}
+.dl button{border:0;background:#f3ecc8;border-radius:50%;width:24px;height:24px;cursor:pointer;font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+details summary{cursor:pointer;font-weight:800;font-size:15px}
+.tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.tabs button{border:1.5px solid var(--ink);background:#fff;border-radius:30px;padding:7px 14px;font:700 13px Manrope;cursor:pointer;color:var(--ink)}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabs button.res{background:var(--hi)}
+.tabs button.res.on{background:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.bar .sp{flex:1}
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.doc{border:1.5px solid var(--ink);border-radius:20px;padding:14px;font-size:13px;background:#fff;animation:pop .45s both;word-wrap:break-word}
+.doc b{display:inline-block;background:var(--ink);color:var(--bg);border-radius:20px;padding:0 10px;margin-bottom:6px;font-size:12px}
+.chip{display:inline-block;background:#f3ecc8;border:1px solid #16171822;border-radius:20px;padding:2px 10px;margin:3px 2px;font-size:12px;animation:pop .3s both}
+.chip.shared{background:var(--hi);border-color:var(--ink)}
+.tw{overflow-x:auto}
+table{border-collapse:separate;border-spacing:3px;font-size:12px;max-width:100%}
+td,th{padding:5px 9px;text-align:center;border-radius:10px;background:#fff;border:1px solid #16171822}
+th{background:#f3ecc8;font-weight:700}
+td.fill{animation:pop .4s both}
+td{font-variant-numeric:tabular-nums}
+.tag{padding:3px 12px;border-radius:30px;font-size:12px;font-weight:700;border:1.5px solid var(--ink);white-space:nowrap}
+.dup{background:var(--ink);color:var(--bg)}.sim{background:var(--hi)}.no{background:#fff}
+.bucket{display:inline-block;border:2px solid;border-radius:20px;padding:6px 14px;margin:4px;font-size:13px;background:#fff;animation:pop .45s both}
+@keyframes pop{from{opacity:0;transform:scale(.7) translateY(8px)}to{opacity:1;transform:none}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{border:1.5px solid var(--ink);border-radius:22px;padding:14px;background:#fff;font-size:13px;color:var(--mute)}
+.stat big{display:block;font-size:36px;letter-spacing:-.04em;font-weight:800;line-height:1.05;color:var(--ink)}
+canvas{max-width:100%;border:1.5px solid var(--ink);border-radius:20px;background:#fff;margin-top:12px}
+.empty{border:1.5px dashed var(--ink);border-radius:var(--r);padding:50px 20px;text-align:center;color:var(--mute);font-size:18px}
+.banner{background:var(--hi);border:1.5px solid var(--ink);border-radius:16px;padding:8px 14px;font-size:13px;font-weight:700;margin-bottom:12px}
+.top{display:flex;gap:12px;align-items:center;border:1.5px solid var(--ink);border-radius:20px;padding:10px 14px;background:#fff;margin-bottom:8px;font-size:14px}
+.top .pc{font-size:26px;font-weight:800;letter-spacing:-.04em;min-width:64px}
+.code{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin-top:16px;border-top:1.5px dashed var(--ink);padding-top:16px}
+@media(max-width:1100px){.code{grid-template-columns:1fr}}
+.code h4{margin:0 0 8px;font-size:14px;font-weight:800;background:var(--ink);color:var(--hi);display:inline-block;padding:3px 14px;border-radius:20px}
+pre{margin:0 0 12px;background:#161718;color:#fff8e0;border-radius:18px;padding:14px 16px;font:12.5px/1.55 Consolas,'Cascadia Mono',monospace;overflow:auto;max-height:420px}
+pre i{font-style:normal}.k{color:#ffd84d}.c{color:#8fa38f}.n{color:#7fd6c9}
+.expl ol{padding-left:20px;margin:0 0 8px;font-size:13.5px}.expl li{margin-bottom:5px}
+.expl p{font-size:13.5px;margin:4px 0}
+.trace{background:#fff;border:1.5px solid var(--ink);border-radius:16px;padding:10px 14px;font:12.5px/1.65 Consolas,monospace;overflow:auto}
+.warn{background:#fff;border:1.5px dashed var(--ink);border-radius:16px;padding:8px 14px;font-size:13px;margin-bottom:12px}
+.trace u{text-decoration:none;background:var(--hi);padding:0 5px;border-radius:6px}
+</style></head><body>
+<nav><div class="logo"><i>&#10039;</i>minhash.lsh</div>
+ <div class="names">Pranav Aggarwal &middot; Pavan Shenoy P &middot; Riya Mehta</div></nav>
+
+<div class="hero">
+ <h1>find the most <span class="serif">similar</span> documents.</h1>
+ <p>Upload documents, press find, and see which ones are near copies of each other &mdash; without comparing every pair. Every number on this page comes from the C engine; click any step to see the C code that produced it.</p>
+</div>
+
+<section class="app">
+ <div class="layout">
+ <aside class="side">
+  <div class="card"><h2>1. add your documents</h2>
+   <div class="drop" id="drop">&#8679; upload text files<small>click, or drop .txt / .md / .csv files here &middot; one file = one document</small></div>
+   <input type="file" id="file" multiple accept=".txt,.md,.csv,.json,.log,.html,text/*" hidden>
+   <textarea id="paste" placeholder="...or paste a document here"></textarea>
+   <div class="row"><button class="pill ghost" id="addp">add pasted text</button>
+   <button class="pill ghost" id="sample">load sample</button><button class="pill ghost" id="demo">load demo set</button><button class="pill ghost" id="clear">clear all</button></div>
+   <ul class="dl" id="dl"></ul>
+  </div>
+  <div class="card"><h2>2. check</h2>
+   <button class="pill big" id="find">find similar documents <span class="ar">&#8594;</span></button>
+   <p class="hint" id="msg"></p>
+   <label class="pill ghost" style="margin:6px 0 0;justify-content:center">open a results .json from the CLI<input type="file" id="jsonfile" accept=".json,application/json" hidden></label>
+   <p class="hint" id="engine"></p>
+  </div>
+  <div class="card"><details><summary>settings</summary>
+   <label>shingle size k <b id="kv"></b><input id="k" type="range" min="1" max="4" value="2"></label>
+   <label>hash functions h <b id="hv"></b><input id="h" type="range" min="10" max="200" step="10" value="100"></label>
+   <label>bands b <b id="bv"></b> rows r <b id="rv"></b><input id="b" type="range" min="1" max="100" value="25"></label>
+   <label>near duplicate &ge; <b id="t1v"></b>%<input id="t1" type="range" min="50" max="100" value="80"></label>
+   <label>similar &ge; <b id="t2v"></b>%<input id="t2" type="range" min="10" max="90" value="50"></label>
+   <p class="hint">b snaps to a value that divides h evenly.</p></details></div>
+ </aside>
+
+ <main>
+  <div class="tabs" id="tabs"></div>
+  <div class="bar">
+   <button class="pill ghost" id="prev">&larr; back</button>
+   <button class="pill" id="next">next <span class="ar">&rarr;</span></button>
+   <button class="pill ghost" id="auto">play step by step</button>
+   <span class="sp"></span>
+   <button class="pill ghost" id="codebtn">&lt;/&gt; show code</button>
+  </div>
+  <div id="out"></div>
+ </main>
+ </div>
+</section>
+
+<script>
+// ===================================================================
+//  This page only DISPLAYS results. All hashing, MinHash, LSH,
+//  verification, ranking and clustering run in the C engine
+//  (engine/src). The page sends documents to server/server.py, which
+//  runs engine/finder and returns its JSON. A JSON file written by
+//  `finder -o results.json` can also be opened directly.
+// ===================================================================
+
+const SAMPLE = [
+ ['sample 1 - data structures', 'Data structures are important for efficient programming and every student should learn them well.'],
+ ['sample 2 - data structures (reworded)', 'Efficient programming depends on good data structures and every student should learn them well.'],
+ ['sample 3 - data structures (edited)', 'Data structures are important for efficient programming and every student must learn them well.'],
+ ['sample 4 - hash table', 'A hash table stores key value pairs and gives constant time lookup on average for most operations.'],
+ ['sample 5 - hash table (edited)', 'Hash tables store key value pairs and give constant time lookup on average for most operations.'],
+ ['sample 6 - monsoon', 'The monsoon season brings heavy rain to the western coast of India every year between June and September.'],
+ ['sample 7 - search trees', 'Binary search trees keep elements sorted so that searching inserting and deleting take logarithmic time when balanced.'],
+ ['sample 8 - monsoon (reworded)', 'Heavy rain arrives on the western coast of India every year between June and September with the monsoon season.']
+].map(([name, text]) => ({ name, text }));
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const hasWords = t => /[a-z0-9]/i.test(t);
+const OFFLINE = location.protocol === 'file:';
+let docs = [], S = null, step = 7, timer = null, showCode = false, dirty = false, busy = false, fromFile = false;
+const COLORS = ['#e4572e', '#2e9e5b', '#3b5bdb', '#f08c00', '#9c36b5', '#0e9f8e', '#a0522d', '#7c8a00', '#d6336c', '#1c3a6e'];
+const TABS = ['Documents', 'Shingles', 'MinHash', 'Bands', 'Buckets', 'Verify', 'Results'];
+const LABEL = { near_duplicate: ['Near duplicate', 'dup'], similar: ['Similar', 'sim'], not_similar: ['Not similar', 'no'] };
+
+// what each step's code panel shows: [source file, function name]
+const INFO = [
+ { t: 'Input and cleaning', fns: [['io.c', 'io_add_folder'], ['io.c', 'io_add_file'], ['tokenizer.c', 'tokenize']],
+   what: 'Every file becomes one document. Empty and binary files are skipped with a warning. The tokenizer lowercases letters and treats every other character as a separator.',
+   steps: ['io_add_folder() lists the folder, sorts the names and reads each regular file.', 'io_add_file() rejects files with a NUL byte (binary) or with no letters or digits.', 'tokenize() copies the text once, lowercasing A-Z; every byte that is not a-z or 0-9 ends the current word.', 'Each word start is pushed onto a growable array (dynarray.c) that doubles with realloc.'],
+   ds: 'Dynamic array of documents and of word pointers.', cx: 'O(L) for a document of L bytes.' },
+ { t: 'Shingling', fns: [['shingle.c', 'shingles_build'], ['shingle.c', 'hash_words'], ['hashset.c', 'hs_add']],
+   what: 'Each document becomes a SET of overlapping k-word groups (shingles). Each shingle is hashed to a 64-bit number with FNV-1a and stored in a hash set.',
+   steps: ['Slide a window of k words along the word array.', 'hash_words() computes FNV-1a over "w1 w2 ... wk" without building the string.', 'hs_add() inserts the hash into an open-addressing table; a repeated shingle is found and not stored twice.', 'The table doubles when it is 70% full. Yellow chips are shingles that also occur in another document.'],
+   ds: 'Hash set of uint64_t (open addressing, linear probing).', cx: 'O(w) for w words, O(1) average per insert.' },
+ { t: 'MinHash signatures', fns: [['minhash.c', 'minhash_init'], ['minhash.c', 'minhash_signature'], ['minhash.c', 'minhash_estimate']],
+   what: 'Each shingle set is compressed to a signature of k numbers. For one random hash function, the chance that two documents share the same minimum equals their Jaccard similarity.',
+   steps: ['minhash_init() draws a_i and b_i from a seeded generator, so runs are repeatable.', 'Each shingle hash is reduced to x = hash mod p, with p = 2^31 - 1.', 'h_i(x) = (a_i x + b_i) mod p. Since a_i and x are below 2^31, the product fits in a 64-bit integer without overflow.', 'signature[i] = the minimum of h_i over all shingles. Matching positions estimate the similarity.'],
+   ds: 'n x k matrix of uint32_t (one row per document).', cx: 'O(k * s) per document with s shingles.' },
+ { t: 'LSH banding', fns: [['lsh.c', 'lsh_band_key'], ['lsh.c', 'band_of']],
+   what: 'The k-number signature is cut into b bands of r rows (k = b x r). Each band is hashed to one key.',
+   steps: ['band_of() points at rows band*r to band*r + r - 1 of a signature.', 'lsh_band_key() hashes those r values with FNV-1a.', 'Two documents share a band only if all r values are equal.', 'A pair with similarity s becomes a candidate with probability 1 - (1 - s^r)^b (the S-curve on the Results tab).'],
+   ds: 'Slices of the signature matrix (no copies).', cx: 'O(r) per band.' },
+ { t: 'Buckets (hash tables)', fns: [['lsh.c', 'lsh_build'], ['lsh.c', 'lsh_find'], ['lsh.c', 'lsh_candidates']],
+   what: 'Every band has its own hash table. A document goes into the bucket for its band key. Documents sharing a bucket become candidate pairs.',
+   steps: ['lsh_build() inserts every document into one bucket per band; buckets are chained in linked lists.', 'lsh_find() compares the key and then the actual r values, so a rare 64-bit key collision cannot merge different bands.', 'lsh_candidates() takes every pair inside each bucket.', 'Pairs found in several bands are kept once using a hash set of keys a*n + b.'],
+   ds: 'Array of b hash tables with separate chaining; hash set of pairs.', cx: 'O(n * b) to build, plus the pairs inside buckets.' },
+ { t: 'Candidate verification', fns: [['jaccard.c', 'jaccard'], ['main.c', 'stage_verify'], ['unionfind.c', 'uf_find'], ['unionfind.c', 'uf_union']],
+   what: 'Only the candidate pairs are checked exactly. The exact Jaccard similarity decides the label, and near duplicates are grouped into clusters.',
+   steps: ['jaccard() walks the smaller set and looks each key up in the larger one.', 'union = |A| + |B| - intersection (inclusion-exclusion).', 'stage_verify() also records the MinHash estimate and the number of shared bands, then sorts pairs with qsort, best first.', 'Union-find (path compression + union by rank) joins every near-duplicate pair into clusters.'],
+   ds: 'Hash set lookups, array sorted with qsort, disjoint-set forest.', cx: 'O(c * s) for c candidates instead of O(n^2 * s).' },
+ { t: 'Results, search and check', fns: [['jaccard.c', 'brute_force'], ['main.c', 'stage_query'], ['heap.c', 'heap_offer_topk']],
+   what: 'What LSH saved compared with brute force, plus search: check a new document against the stored buckets.',
+   steps: ['brute_force() compares all n(n-1)/2 pairs. It runs only to measure recall.', 'Recall = true similar pairs that LSH also found / all true similar pairs.', 'stage_query() hashes the new document with the SAME functions and looks up one bucket per band, with no scan of the collection.', 'A min-heap of size top-k keeps the best matches: a better match replaces the weakest one in O(log k).'],
+   ds: 'Hash table lookups, binary min-heap.', cx: 'query: O(k * s + b + candidates * log top).' }
+];
+
+function params() {
+  const h = +$('h').value; let b = +$('b').value, best = 1;
+  for (let d = 1; d <= h; d++) if (h % d === 0 && Math.abs(d - b) < Math.abs(best - b)) best = d;
+  b = best;
+  return { shingle: +$('k').value, hashes: h, bands: b, rows: h / b, near: +$('t1').value / 100, similar: +$('t2').value / 100 };
+}
+function showParams() {
+  const p = params();
+  $('kv').textContent = p.shingle; $('hv').textContent = p.hashes; $('bv').textContent = p.bands; $('rv').textContent = p.rows;
+  $('t1v').textContent = Math.round(p.near * 100); $('t2v').textContent = Math.round(p.similar * 100);
+}
+const ttl = i => S && S.docs[i] ? S.docs[i].name : 'doc ' + (i + 1);
+const pct = x => (x * 100).toFixed(0) + '%';
+const tag = l => { const [t, c] = LABEL[l]; return `<span class="tag ${c}">${t}</span>`; };
+
+// ---------- talking to the engine ----------
+async function callEngine(query) {
+  const res = await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ docs, params: params(), query: query || null }) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'engine failed');
+  return data;
+}
+function useResult(J, sourceDocs) {
+  const p = J.params;
+  S = { J, p: { k: p.shingle, h: p.hashes, b: p.bands, r: p.rows, t1: p.near, t2: p.similar },
+        docs: J.documents.map((d, i) => ({ name: d.name, text: d.preview != null ? d.preview + (d.truncated ? '...' : '') : (sourceDocs && sourceDocs[i] ? sourceDocs[i].text : '') })),
+        n: J.documents.length, lean: !!p.lean };
+  dirty = false;
+}
+async function compute() {
+  if (OFFLINE) throw new Error('start the server (python3 server/server.py) to run the engine, or open a results .json');
+  busy = true; $('find').disabled = true; $('msg').textContent = 'running the C engine...';
+  try { useResult(await callEngine(), docs); fromFile = false; }
+  finally { busy = false; $('find').disabled = false; renderList(); }
+}
+
+// ---------- document list ----------
+function renderList() {
+  $('dl').innerHTML = docs.map((d, i) => `<li><span title="${esc(d.name)}">${i + 1}. ${esc(d.name)}</span><em>${(d.text.length / 1024).toFixed(1)} KB</em><button data-i="${i}" title="remove">&times;</button></li>`).join('');
+  $('dl').querySelectorAll('button').forEach(b => b.onclick = () => { docs.splice(+b.dataset.i, 1); changed(); });
+  if (!busy) $('msg').textContent = docs.length < 2 ? 'add at least 2 documents to compare.' : docs.length + ' documents ready. ' + (docs.length * (docs.length - 1) / 2) + ' possible pairs.';
+}
+function changed() { renderList(); dirty = true; S = null; render(); }
+function addDoc(name, text) { if (hasWords(text)) docs.push({ name, text }); else alert('"' + name + '" has no readable text and was skipped.'); }
+async function addFiles(files) {
+  for (const f of files) {
+    if (f.size > 2e6) { alert(f.name + ' is larger than 2 MB and was skipped.'); continue; }
+    if (/\.(pdf|docx?|pptx?|xlsx?|png|jpe?g|zip)$/i.test(f.name)) { alert(f.name + ': only plain-text files (.txt, .md, .csv) can be read. Save it as .txt first.'); continue; }
+    addDoc(f.name, await f.text());
+  }
+  changed();
+}
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+$('addp').onclick = () => { const t = $('paste').value.trim(); if (!t) return; addDoc('pasted text ' + (docs.length + 1), t); $('paste').value = ''; changed(); };
+$('sample').onclick = () => { docs = SAMPLE.map(d => ({ ...d })); changed(); run(7); };
+$('demo').onclick = async () => {
+  try { const r = await fetch('/api/demo'); docs = (await r.json()).docs; changed(); run(+new URLSearchParams(location.hash.slice(1)).get('step') || 7); }
+  catch (e) { alert('the demo set is served by server/server.py - start it first.'); }
+};
+$('clear').onclick = () => { docs = []; changed(); };
+$('jsonfile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const J = JSON.parse(await f.text());
+    if (!J.documents || !J.results || !J.params) throw new Error('not a finder results file');
+    docs = J.documents.map(d => ({ name: d.name, text: d.preview || '' }));
+    renderList(); useResult(J); fromFile = true; step = 7; render();
+    $('msg').textContent = 'showing ' + f.name + ' (' + J.documents.length + ' documents).';
+  } catch (err) { alert(f.name + ': ' + err.message); }
+};
+
+// ---------- run + navigation ----------
+async function run(go) {
+  stopAuto();
+  if (docs.length < 2) { $('msg').textContent = 'add at least 2 documents to compare.'; return; }
+  try { await compute(); step = go || 7; render(); document.querySelector('main').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  catch (e) { $('msg').textContent = 'error: ' + e.message; }
+}
+$('find').onclick = () => run(7);
+function goto(s) { step = Math.max(1, Math.min(7, s)); render(); }
+$('prev').onclick = () => { stopAuto(); goto(step - 1); };
+$('next').onclick = () => { stopAuto(); goto(step + 1); };
+$('codebtn').onclick = () => { showCode = !showCode; render(); };
+function stopAuto() { clearInterval(timer); timer = null; $('auto').textContent = 'play step by step'; }
+$('auto').onclick = async () => {
+  if (timer) { stopAuto(); return; }
+  if (!S) { if (docs.length < 2) return; try { await compute(); } catch (e) { $('msg').textContent = 'error: ' + e.message; return; } }
+  $('auto').textContent = 'pause'; step = 1; render();
+  timer = setInterval(() => { if (step < 7) goto(step + 1); else stopAuto(); }, 2800);
+};
+let rerun = null;
+['k', 'h', 'b', 't1', 't2'].forEach(id => $(id).oninput = () => {
+  if (id === 't1' && +$('t2').value > +$('t1').value) $('t2').value = $('t1').value;
+  if (id === 't2' && +$('t2').value > +$('t1').value) $('t1').value = $('t2').value;
+  showParams();
+  if (S && docs.length >= 2 && !OFFLINE) { clearTimeout(rerun); rerun = setTimeout(() => compute().then(render).catch(e => $('msg').textContent = 'error: ' + e.message), 250); }
+});
+
+// ---------- code panel: C source of the functions that ran ----------
+const SRC = {};
+async function source(file) {
+  if (!(file in SRC)) SRC[file] = fetch('/api/source/' + file).then(r => r.ok ? r.text() : null).catch(() => null);
+  return SRC[file];
+}
+function extract(src, name) {                            // a top-level C function: its signature line to the closing brace
+  const lines = src.split('\n'), re = new RegExp('^[A-Za-z].*\\b' + name + '\\(');
+  let start = lines.findIndex(l => re.test(l) && !/;\s*$/.test(l));
+  if (start < 0) return null;
+  while (start > 0 && /^\s*\/\*|^ \*/.test(lines[start - 1])) start--;
+  const end = lines.findIndex((l, i) => i > start && l === '}');
+  return lines.slice(start, end + 1).join('\n');
+}
+function hl(src) {
+  const e = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return e.replace(/(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|\b(static|const|int|double|void|char|size_t|uint64_t|uint32_t|unsigned|return|for|while|if|else|struct|typedef|break|continue|sizeof)\b|\b(\d+)\b/g,
+    (m, c, k, n) => c ? `<i class="c">${c}</i>` : k ? `<i class="k">${k}</i>` : `<i class="n">${n}</i>`);
+}
+async function fillCode(i) {
+  const box = $('srcbox'); if (!box) return;
+  const parts = await Promise.all(INFO[i - 1].fns.map(async ([file, fn]) => {
+    const src = await source(file), body = src && extract(src, fn);
+    return `<h4>${fn}() &middot; ${file}</h4><pre>${body ? hl(body) : 'source is shown when the page is served by server/server.py'}</pre>`;
+  }));
+  if ($('srcbox') === box) box.innerHTML = parts.join('');
+}
+function codePanel(i) {
+  const f = INFO[i - 1];
+  setTimeout(() => fillCode(i));
+  return `<div class="code"><div id="srcbox"><p class="hint">loading C source...</p></div><div class="expl"><h4>how it works</h4><p>${f.what}</p><ol>${f.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+   <p><b>Data structure:</b> ${f.ds}</p><p><b>Time:</b> ${f.cx}</p><h4>live trace (this run)</h4><div class="trace">${trace(i)}</div></div></div>`;
+}
+function trace(i) {
+  const J = S.J, p = S.p, a = esc(ttl(0)), T = J.trace;
+  if (!T && i >= 1 && i <= 5) return 'not in this file (it was written with --lean).';
+  if (i === 1) return `tokenize(${a})<br>&rarr; [${T.words.map(x => `"${esc(x)}"`).join(', ')}${J.documents[0].words > T.words.length ? ', ...' : ''}]<br>${J.documents[0].words} words`;
+  if (i === 2) return `shingles_build(${a}, k=${p.k})<br>&rarr; hash set of <u>${J.documents[0].shingle_count}</u> shingles<br>` + T.minhash.slice(0, 3).map(m => `FNV-1a("${esc(m.shingle)}") = 0x${m.hash}`).join('<br>');
+  if (i === 3) return `h1: a=${T.a}, b=${T.b}, p=${J.params.prime}<br>` + T.minhash.map(m => `"${esc(m.shingle)}": x = hash mod p = ${m.x} &rarr; h1(x) = ${m.h1}`).join('<br>') + `<br>...<br>minimum over all ${J.documents[0].shingle_count} shingles = <u>${J.signatures[0][0]}</u> = signature[0] of ${a}`;
+  if (i === 4) { const k0 = J.bands[0][0], k1 = J.bands[1] && J.bands[1][0];
+    return `r = ${p.r} rows per band, b = ${p.b} bands<br>band 1 key of ${a}: <u>${k0}</u><br>band 1 key of ${esc(ttl(1))}: <u>${k1}</u><br>same key? ${k0 === k1 ? '<u>yes &rarr; same bucket</u>' : 'no &rarr; different buckets'}`; }
+  if (i === 5) { const keys = J.buckets.reduce((s, x) => s + x.keys, 0), shared = J.buckets.reduce((s, x) => s + x.shared.length, 0);
+    return `${p.b} hash tables, ${S.n} documents inserted in each<br>total buckets: ${keys}<br>buckets with 2+ documents: <u>${shared}</u><br>candidate pairs after removing repeats: <u>${J.stats.candidate_pairs}</u> of ${J.stats.brute_pairs} possible`; }
+  if (i === 6) { if (!J.results.length) return 'no candidate pairs, nothing to verify.'; const x = J.results[0];
+    return `best pair: ${esc(ttl(x.a))} &harr; ${esc(ttl(x.b))}<br>|A| = ${x.size_a}, |B| = ${x.size_b}, |A&cap;B| = ${x.inter}<br>union = ${x.size_a} + ${x.size_b} &minus; ${x.inter} = ${x.size_a + x.size_b - x.inter}<br>exact Jaccard = <u>${x.jaccard.toFixed(3)}</u><br>signature positions equal: ${Math.round(x.estimate * p.h)} / ${p.h} &rarr; estimate <u>${x.estimate.toFixed(3)}</u>`; }
+  const st = J.stats;
+  return `threshold &asymp; (1/b)^(1/r) = <u>${J.params.threshold.toFixed(3)}</u><br>brute force: ${st.brute_pairs} pairs &middot; LSH: ${st.candidate_pairs} pairs<br>` +
+    (st.brute_force ? `recall: ${pct(st.recall_similar)} of ${st.true_similar} true similar pairs` : 'brute force skipped (--no-brute)');
+}
+
+// ---------- stage renderers ----------
+function render() {
+  $('tabs').innerHTML = TABS.map((n, i) => `<button class="${i === 6 ? 'res ' : ''}${i + 1 === step ? 'on' : ''}" data-s="${i + 1}">${i < 6 ? (i + 1) + ' ' : ''}${n}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { stopAuto(); goto(+b.dataset.s); });
+  $('codebtn').classList.toggle('on', showCode); $('codebtn').innerHTML = showCode ? '&lt;/&gt; hide code' : '&lt;/&gt; show code';
+  $('prev').disabled = step <= 1; $('next').disabled = step >= 7;
+  const o = $('out');
+  if (!S && docs.length < 2) { o.innerHTML = '<div class="empty">&larr; upload or paste at least two documents,<br>then press <b>find similar documents</b>.<br><br><button class="pill" onclick="$(\'sample\').click()">try with sample documents <span class="ar">&#8599;</span></button></div>'; return; }
+  if (!S) { o.innerHTML = '<div class="empty">documents changed &mdash; press <b>find similar documents</b>.</div>'; return; }
+  const J = S.J, p = S.p, n = S.n; let h = '';
+  const warn = J.warnings.length ? `<div class="warn"><b>skipped by the engine:</b> ${J.warnings.map(esc).join(' &middot; ')}</div>` : '';
+  const lean = '<p class="hint">not in this file: it was written with --lean. Run finder without --lean to see this stage.</p>';
+  const cols = J.documents.map((_, i) => `<th>${i + 1}</th>`).join('');
+  if (step === 1) h = `<div class="card"><h2>1 &middot; input documents</h2>${warn}<div class="docs">${S.docs.map((d, i) => `<div class="doc" style="animation-delay:${i * 60}ms"><b>${i + 1}. ${esc(d.name)}</b> <span class="hint">${J.documents[i].words} words</span><br>${esc(d.text.slice(0, 220))}${d.text.length > 220 ? '...' : ''}</div>`).join('')}</div></div>`;
+  if (step === 2) h = `<div class="card"><h2>2 &middot; shingles (k=${p.k}-word groups; each document becomes a set)</h2>` + (S.lean ? lean : `<p class="hint">Yellow chips are shingles that also appear in another document. Up to 14 of each set shown.</p><div class="docs">${J.documents.map((d, i) => `<div class="doc"><b>${i + 1}. ${esc(d.name)}</b> &middot; ${d.shingle_count} shingles<br>${d.shingles.slice(0, 14).map((c, j) => `<span class="chip ${c.shared ? 'shared' : ''}" style="animation-delay:${j * 50}ms">${esc(c.text)}</span>`).join('')}${d.shingle_count > 14 ? '<span class="hint"> ...</span>' : ''}</div>`).join('')}</div>`) + '</div>';
+  if (step === 3) { const rows = Math.min(p.h, 12);
+    h = `<div class="card"><h2>3 &middot; MinHash signatures (${p.h} numbers per document; first ${rows} shown)</h2>` + (S.lean ? lean : `<p class="hint">Each cell = the smallest value of h<sub>i</sub>(x) = (a&middot;x + b) mod p over the document's shingles. Similar documents have many equal cells in a column pair. Empty documents have no signature.</p>
+     <div class="tw"><table><tr><th></th>${cols}</tr>${Array.from({ length: rows }, (_, r) => `<tr><th>h${r + 1}</th>${J.signatures.map((s, i) => `<td class="fill" style="animation-delay:${r * 100 + i * 20}ms">${s.length ? s[r] : '&ndash;'}</td>`).join('')}</tr>`).join('')}</table></div>${legend()}`) + '</div>'; }
+  if (step === 4) h = `<div class="card"><h2>4 &middot; banding: ${p.h} rows split into ${p.b} bands of ${p.r} rows</h2>` + (S.lean ? lean : `<p class="hint">Each colour is one band (last 3 digits of each of the ${p.r} values shown). Two documents collide in a band only if all ${p.r} values match.</p>
+     <div class="tw"><table><tr><th>band</th>${cols}</tr>${Array.from({ length: p.b }, (_, bi) => `<tr><th style="background:${COLORS[bi % 10]};color:#fff">B${bi + 1}</th>${J.signatures.map((s, i) => `<td class="fill" style="border-color:${COLORS[bi % 10]};animation-delay:${bi * 70}ms">${s.length ? s.slice(bi * p.r, (bi + 1) * p.r).map(v => v % 1000).join('.') : '&ndash;'}</td>`).join('')}</tr>`).join('')}</table></div>${legend()}`) + '</div>';
+  if (step === 5) { let bh = '', cnt = 0;
+    if (!S.lean) J.buckets.forEach(bt => bt.shared.forEach(g => { cnt++; bh += `<span class="bucket" style="border-color:${COLORS[bt.band % 10]};animation-delay:${cnt * 60}ms"><b style="color:${COLORS[bt.band % 10]}">B${bt.band + 1}</b> ${g.docs.map(d => d + 1).join(' + ')}</span>`; }));
+    h = `<div class="card"><h2>5 &middot; buckets: documents with identical band content land together</h2>` + (S.lean ? lean : `<p class="hint">Only buckets holding 2+ documents are shown.</p>${bh || 'no collisions'}${legend()}`) + '</div>'; }
+  if (step === 6) h = `<div class="card"><h2>6 &middot; candidate pairs, verified with exact Jaccard</h2><div class="tw"><table><tr><th>pair</th><th>shared bands</th><th>minhash estimate</th><th>exact jaccard</th><th>label</th></tr>${J.results.map(x => `<tr><td>${x.a + 1} &harr; ${x.b + 1}</td><td>${x.shared_bands}</td><td>${pct(x.estimate)}</td><td><b>${pct(x.jaccard)}</b></td><td>${tag(x.label)}</td></tr>`).join('') || '<tr><td colspan=5>no candidates</td></tr>'}</table></div>${n <= 40 ? graph() : ''}${legend()}</div>`;
+  if (step === 7) h = results();
+  o.innerHTML = h + (showCode ? codePanel(step) : '');
+  if (step === 7) { drawCurve(); $('q').onchange = search; search(); $('chk').onclick = checkNew; $('chkfile').onchange = async e => { const f = e.target.files[0]; if (f) { $('chktxt').value = await f.text(); } e.target.value = ''; }; }
+}
+function legend() { return `<p class="hint" style="margin-top:12px"><b>key:</b> ${S.docs.map((d, i) => `${i + 1} = ${esc(d.name)}`).join(' &middot; ')}</p>`; }
+function results() {
+  const J = S.J, p = S.p, st = J.stats, top = J.results.filter(x => x.jaccard >= p.t2).slice(0, 8), t = st.time_ms;
+  const lshMs = t.minhash + t.lsh + t.verify;
+  return `${dirty ? '<div class="banner">documents changed since last run</div>' : ''}
+  <div class="card"><h2>most similar documents</h2>${top.length ? top.map(x => `<div class="top"><span class="pc">${pct(x.jaccard)}</span><span style="flex:1"><b>${esc(ttl(x.a))}</b><br>&harr; <b>${esc(ttl(x.b))}</b></span>${tag(x.label)}</div>`).join('') : `<p class="hint">no pair reached ${Math.round(p.t2 * 100)}% similarity.</p>`}</div>
+  ${J.clusters.length ? `<div class="card"><h2>duplicate groups</h2><p class="hint">Documents joined by near-duplicate pairs (&ge; ${Math.round(p.t1 * 100)}%), grouped with union-find.</p>${J.clusters.map((c, i) => `<div class="top"><span class="pc">${c.length}</span><span style="flex:1">${c.map(d => `<b>${esc(ttl(d))}</b>`).join(' &middot; ')}</span></div>`).join('')}</div>` : ''}
+  <div class="card"><h2>brute force vs LSH</h2><div class="stats">
+   <div class="stat"><big>${st.brute_pairs}</big>brute-force comparisons</div><div class="stat"><big>${st.candidate_pairs}</big>LSH candidate comparisons</div>
+   <div class="stat"><big>${Math.round(st.saved * 100)}%</big>comparisons saved</div>
+   ${st.brute_force ? `<div class="stat"><big>${Math.round(st.recall_similar * 100)}%</big>recall (${st.true_similar} true pairs &ge;${Math.round(p.t2 * 100)}%)</div>` : ''}</div>
+   <p class="hint">Engine time: brute force ${st.brute_force ? t.brute.toFixed(2) + ' ms' : 'skipped'}, MinHash + LSH + verify ${lshMs.toFixed(2)} ms. With few documents both are tiny; the gap grows with n because brute force needs n(n-1)/2 comparisons (see bench/results).</p>
+   <canvas id="cv" width="560" height="240"></canvas></div>
+  <div class="card"><h2>closest matches for a stored document</h2><select id="q">${S.docs.map((d, i) => `<option value="${i}">${i + 1}. ${esc(d.name)}</option>`).join('')}</select><div id="res"></div></div>
+  <div class="card"><h2>check a new document</h2><p class="hint">Paste text or load a file. The engine hashes it with the same functions and looks up one bucket per band &mdash; it is not added to the collection.</p>
+   <textarea id="chktxt" placeholder="paste the document to check..."></textarea>
+   <div class="row"><button class="pill" id="chk">check against collection <span class="ar">&#8594;</span></button><label class="pill ghost" style="margin:0">load file<input type="file" id="chkfile" accept=".txt,.md,.csv,text/*" hidden></label></div><div id="chkres" style="margin-top:12px"></div></div>`;
+}
+function graph() {
+  const n = S.n, R = 110, cx = 150, cy = 130, pos = i => [cx + R * Math.cos(2 * Math.PI * i / n - Math.PI / 2), cy + R * Math.sin(2 * Math.PI * i / n - Math.PI / 2)];
+  const ln = S.J.results.map((x, k) => { const [x1, y1] = pos(x.a), [x2, y2] = pos(x.b), c = x.label === 'near_duplicate' ? '#161718' : x.label === 'similar' ? '#f08c00' : '#bbb';
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="3" stroke-dasharray="300" stroke-dashoffset="300"><animate attributeName="stroke-dashoffset" from="300" to="0" dur=".8s" begin="${k * .3}s" fill="freeze"/></line>`; }).join('');
+  const nd = S.docs.map((_, i) => { const [x, y] = pos(i); return `<circle cx="${x}" cy="${y}" r="15" fill="#fff" stroke="#161718" stroke-width="1.5"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700">${i + 1}</text>`; }).join('');
+  return `<h3>candidate graph</h3><p class="hint">Each line joins two documents that shared a bucket. black = near duplicate, orange = similar, grey = not similar.</p><svg viewBox="0 0 300 260" width="340">${ln}${nd}</svg>`;
+}
+function search() {
+  const q = +$('q').value, m = S.J.results.filter(x => x.a === q || x.b === q).map(x => [x.a === q ? x.b : x.a, x]);
+  $('res').innerHTML = m.length ? `<div class="tw"><table>${m.map(([d, x]) => `<tr><td>${esc(ttl(d))}</td><td>${pct(x.jaccard)}</td><td>${tag(x.label)}</td></tr>`).join('')}</table></div>` : '<p class="hint">no similar documents found via LSH buckets.</p>';
+}
+async function checkNew() {
+  const t = $('chktxt').value.trim();
+  if (!hasWords(t)) { $('chkres').innerHTML = '<p class="hint">paste some text first.</p>'; return; }
+  if (fromFile) { $('chkres').innerHTML = '<p class="hint">these results came from a .json file, which holds only the start of each document. Load the original documents and press find to check new text.</p>'; return; }
+  if (OFFLINE || dirty || docs.length !== S.n) { $('chkres').innerHTML = '<p class="hint">checking needs the server and the current collection: start server/server.py and press find first.</p>'; return; }
+  $('chkres').innerHTML = '<p class="hint">asking the engine...</p>';
+  try {
+    const Q = (await callEngine({ name: 'query.txt', text: t })).query;
+    $('chkres').innerHTML = Q.matches.length ? `<p class="hint">${Q.candidates} document(s) shared a bucket; best ${Q.matches.length} by exact Jaccard (min-heap top-k):</p><div class="tw"><table><tr><th>document</th><th>buckets hit</th><th>exact jaccard</th><th>label</th></tr>${Q.matches.map(x => `<tr><td>${esc(ttl(x.doc))}</td><td>${x.bands.map(b => 'B' + (b + 1)).join(' ')}</td><td><b>${pct(x.jaccard)}</b></td><td>${tag(x.label)}</td></tr>`).join('')}</table></div>` : '<p class="hint">no document shares a bucket with it &mdash; nothing similar in the collection.</p>';
+  } catch (e) { $('chkres').innerHTML = `<p class="hint">error: ${esc(e.message)}</p>`; }
+}
+function drawCurve() {                                   // theory curve for the chosen b and r (a plot, not a computation of results)
+  const c = $('cv'), g = c.getContext('2d'), p = S.p, W = c.width, H = c.height, m = 34, P = s => 1 - Math.pow(1 - Math.pow(s, p.r), p.b);
+  g.clearRect(0, 0, W, H); g.strokeStyle = '#bbb'; g.strokeRect(m, 10, W - m - 10, H - m - 10); g.font = '11px sans-serif'; g.fillStyle = '#444';
+  g.fillText('true Jaccard similarity s', W / 2 - 50, H - 4); g.fillText('P(candidate) = 1-(1-s^r)^b   (b=' + p.b + ', r=' + p.r + ')', m + 8, 24);
+  g.strokeStyle = '#161718'; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= 100; i++) { const s = i / 100, X = m + s * (W - m - 10), Y = 10 + (1 - P(s)) * (H - m - 10); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke();
+  g.setLineDash([4, 4]); g.lineWidth = 1; [p.t2, p.t1].forEach((t, i) => { g.strokeStyle = i ? '#e4572e' : '#f08c00'; const X = m + t * (W - m - 10); g.beginPath(); g.moveTo(X, 10); g.lineTo(X, H - m); g.stroke(); }); g.setLineDash([]);
+  for (let i = 0; i <= 5; i++) g.fillText((i / 5).toFixed(1), m + i / 5 * (W - m - 10) - 8, H - m + 13);
+}
+
+showParams();
+$('engine').textContent = OFFLINE ? 'offline: opened as a file. Start python3 server/server.py and visit http://127.0.0.1:8000 to run the engine, or open a results .json above.' : '';
+docs = SAMPLE.map(d => ({ ...d }));
+renderList(); render();
+// deep link for demos: #step=3&code opens a stage with its code panel
+const H = new URLSearchParams(location.hash.slice(1));
+showCode = H.has('code');
+if (H.get('demo') !== null && !OFFLINE) $('demo').click();
+else if (!OFFLINE) run(+H.get('step') || 7);
+</script></body></html>

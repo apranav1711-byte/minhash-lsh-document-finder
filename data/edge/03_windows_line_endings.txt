@@ -1,0 +1,8 @@
+Binary search finds a value in a sorted array by repeatedly halving the part of the array that could still contain it.
+It starts by comparing the target with the middle element.
+If they are equal the search is over.
+If the target is smaller, the search continues in the left half, and if it is larger, in the right half.
+Each step removes half of the remaining elements, so an array of one million values needs at most twenty comparisons.
+This is why binary search runs in logarithmic time, while a linear scan needs time proportional to the length of the array.
+The method only works when the data is sorted, and keeping data sorted has its own cost when there are many insertions.
+A common bug is computing the middle index as the sum of the two ends divided by two, which can overflow for very large arrays in languages with fixed size integers.
