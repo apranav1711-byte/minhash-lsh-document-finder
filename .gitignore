@@ -1,0 +1,6 @@
+engine/build/
+engine/finder
+engine/finder.exe
+__pycache__/
+*.pyc
+.venv/

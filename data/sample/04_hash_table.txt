@@ -1,0 +1,1 @@
+A hash table stores key value pairs and gives constant time lookup on average for most operations.

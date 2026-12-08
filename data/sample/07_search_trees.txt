@@ -1,0 +1,1 @@
+Binary search trees keep elements sorted so that searching inserting and deleting take logarithmic time when balanced.

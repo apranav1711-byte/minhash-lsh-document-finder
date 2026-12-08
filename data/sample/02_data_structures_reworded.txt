@@ -1,0 +1,1 @@
+Efficient programming depends on good data structures and every student should learn them well.
