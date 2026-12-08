@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>minhash.lsh — find similar documents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff8e0;--ink:#161718;--card:#fffcee;--mute:#6b6650;--line:#161718;--hi:#ffd84d;--r:26px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Manrope,system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg);
+ background-image:radial-gradient(circle,#16171833 1.6px,transparent 1.8px);background-size:64px 64px;background-position:20px 20px;line-height:1.5}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 4vw}
+.logo{font-weight:800;font-size:21px;letter-spacing:-.5px}
+.logo i{font-style:normal;margin-right:6px}
+.names{font-size:12px;color:var(--mute)}
+.hero{text-align:center;padding:2vh 4vw 3vh;max-width:980px;margin:auto}
+.hero h1{font-size:clamp(38px,6.5vw,84px);line-height:1;letter-spacing:-.045em;font-weight:800;margin:0 0 14px}
+.hero h1 .serif{font-size:1.08em;letter-spacing:-.02em}
+.hero p{max-width:640px;margin:0 auto;font-size:17px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border:0;border-radius:46px;
+ padding:11px 14px 11px 22px;font:700 14px Manrope,sans-serif;cursor:pointer;transition:transform .15s}
+.pill:hover{transform:translateY(-2px)}
+.pill .ar{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--bg);font-size:13px}
+.pill.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink);padding:9px 18px}
+.pill.ghost.on{background:var(--ink);color:var(--bg)}
+.pill.big{font-size:16px;padding:14px 16px 14px 28px;width:100%;justify-content:space-between}
+.pill:disabled{opacity:.35;cursor:default;transform:none}
+.app{max-width:1380px;margin:auto;padding:0 3vw 8vh}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+@media(max-width:960px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+h2{font-size:21px;margin:0 0 10px;letter-spacing:-.03em;font-weight:800}
+h3{font-size:15px;margin:16px 0 6px;font-weight:800}
+label{display:block;font-size:13px;margin-top:12px;font-weight:500}
+label b{background:var(--hi);padding:0 8px;border-radius:10px}
+input[type=range]{width:100%;accent-color:var(--ink);margin-top:5px}
+textarea{width:100%;height:90px;font:12px/1.5 Manrope,sans-serif;background:#fff;border:1.5px solid var(--ink);border-radius:14px;padding:10px;resize:vertical;color:var(--ink)}
+select{font:600 14px Manrope;padding:8px 14px;border-radius:30px;border:1.5px solid var(--ink);background:#fff;margin-bottom:10px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 10px}
+.drop{border:2px dashed var(--ink);border-radius:20px;padding:22px 10px;text-align:center;cursor:pointer;background:#fff;font-weight:700;font-size:14px}
+.drop.over{background:var(--hi)}
+.drop small{display:block;font-weight:500;color:var(--mute);font-size:12px;margin-top:3px}
+.dl{list-style:none;margin:10px 0 0;padding:0;max-height:210px;overflow:auto}
+.dl li{display:flex;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:16px;background:#fff;padding:6px 8px 6px 12px;margin-bottom:6px;font-size:13px}
+.dl li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl li em{font-style:normal;color:var(--mute);font-size:11px}
+.dl button{border:0;background:#f3ecc8;border-radius:50%;width:24px;height:24px;cursor:pointer;font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+details summary{cursor:pointer;font-weight:800;font-size:15px}
+.tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.tabs button{border:1.5px solid var(--ink);background:#fff;border-radius:30px;padding:7px 14px;font:700 13px Manrope;cursor:pointer;color:var(--ink)}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabs button.res{background:var(--hi)}
+.tabs button.res.on{background:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.bar .sp{flex:1}
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.doc{border:1.5px solid var(--ink);border-radius:20px;padding:14px;font-size:13px;background:#fff;animation:pop .45s both;word-wrap:break-word}
+.doc b{display:inline-block;background:var(--ink);color:var(--bg);border-radius:20px;padding:0 10px;margin-bottom:6px;font-size:12px}
+.chip{display:inline-block;background:#f3ecc8;border:1px solid #16171822;border-radius:20px;padding:2px 10px;margin:3px 2px;font-size:12px;animation:pop .3s both}
+.chip.shared{background:var(--hi);border-color:var(--ink)}
+.tw{overflow-x:auto}
+table{border-collapse:separate;border-spacing:3px;font-size:12px;max-width:100%}
+td,th{padding:5px 9px;text-align:center;border-radius:10px;background:#fff;border:1px solid #16171822}
+th{background:#f3ecc8;font-weight:700}
+td.fill{animation:pop .4s both}
+td{font-variant-numeric:tabular-nums}
+.tag{padding:3px 12px;border-radius:30px;font-size:12px;font-weight:700;border:1.5px solid var(--ink);white-space:nowrap}
+.dup{background:var(--ink);color:var(--bg)}.sim{background:var(--hi)}.no{background:#fff}
+.bucket{display:inline-block;border:2px solid;border-radius:20px;padding:6px 14px;margin:4px;font-size:13px;background:#fff;animation:pop .45s both}
+@keyframes pop{from{opacity:0;transform:scale(.7) translateY(8px)}to{opacity:1;transform:none}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{border:1.5px solid var(--ink);border-radius:22px;padding:14px;background:#fff;font-size:13px;color:var(--mute)}
+.stat big{display:block;font-size:36px;letter-spacing:-.04em;font-weight:800;line-height:1.05;color:var(--ink)}
+canvas{max-width:100%;border:1.5px solid var(--ink);border-radius:20px;background:#fff;margin-top:12px}
+.empty{border:1.5px dashed var(--ink);border-radius:var(--r);padding:50px 20px;text-align:center;color:var(--mute);font-size:18px}
+.banner{background:var(--hi);border:1.5px solid var(--ink);border-radius:16px;padding:8px 14px;font-size:13px;font-weight:700;margin-bottom:12px}
+.top{display:flex;gap:12px;align-items:center;border:1.5px solid var(--ink);border-radius:20px;padding:10px 14px;background:#fff;margin-bottom:8px;font-size:14px}
+.top .pc{font-size:26px;font-weight:800;letter-spacing:-.04em;min-width:64px}
+.code{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin-top:16px;border-top:1.5px dashed var(--ink);padding-top:16px}
+@media(max-width:1100px){.code{grid-template-columns:1fr}}
+.code h4{margin:0 0 8px;font-size:14px;font-weight:800;background:var(--ink);color:var(--hi);display:inline-block;padding:3px 14px;border-radius:20px}
+pre{margin:0 0 12px;background:#161718;color:#fff8e0;border-radius:18px;padding:14px 16px;font:12.5px/1.55 Consolas,'Cascadia Mono',monospace;overflow:auto;max-height:420px}
+pre i{font-style:normal}.k{color:#ffd84d}.c{color:#8fa38f}.n{color:#7fd6c9}
+.expl ol{padding-left:20px;margin:0 0 8px;font-size:13.5px}.expl li{margin-bottom:5px}
+.expl p{font-size:13.5px;margin:4px 0}
+.trace{background:#fff;border:1.5px solid var(--ink);border-radius:16px;padding:10px 14px;font:12.5px/1.65 Consolas,monospace;overflow:auto}
+.trace u{text-decoration:none;background:var(--hi);padding:0 5px;border-radius:6px}
+</style></head><body>
+<nav><div class="logo"><i>&#10039;</i>minhash.lsh</div>
+ <div class="names">Pranav Aggarwal &middot; Pavan Shenoy P &middot; Riya Mehta</div></nav>
+
+<div class="hero">
+ <h1>find the most <span class="serif">similar</span> documents.</h1>
+ <p>Upload documents, press find, and see which ones are near copies of each other &mdash; without comparing every pair. Click any step to see the code that ran.</p>
+</div>
+
+<section class="app">
+ <div class="layout">
+ <aside class="side">
+  <div class="card"><h2>1. add your documents</h2>
+   <div class="drop" id="drop">&#8679; upload text files<small>click, or drop .txt / .md / .csv files here &middot; one file = one document</small></div>
+   <input type="file" id="file" multiple accept=".txt,.md,.csv,.json,.log,.html,text/*" hidden>
+   <textarea id="paste" placeholder="...or paste a document here"></textarea>
+   <div class="row"><button class="pill ghost" id="addp">add pasted text</button>
+   <button class="pill ghost" id="sample">load sample</button><button class="pill ghost" id="clear">clear all</button></div>
+   <ul class="dl" id="dl"></ul>
+  </div>
+  <div class="card"><h2>2. check</h2>
+   <button class="pill big" id="find">find similar documents <span class="ar">&#8594;</span></button>
+   <p class="hint" id="msg"></p>
+  </div>
+  <div class="card"><details><summary>settings</summary>
+   <label>shingle size k <b id="kv"></b><input id="k" type="range" min="1" max="4" value="2"></label>
+   <label>hash functions h <b id="hv"></b><input id="h" type="range" min="10" max="100" step="10" value="40"></label>
+   <label>bands b <b id="bv"></b> rows r <b id="rv"></b><input id="b" type="range" min="1" max="50" value="10"></label>
+   <label>near duplicate &ge; <b id="t1v"></b>%<input id="t1" type="range" min="50" max="100" value="80"></label>
+   <label>similar &ge; <b id="t2v"></b>%<input id="t2" type="range" min="10" max="90" value="50"></label>
+   <p class="hint">b snaps to a value that divides h evenly.</p></details></div>
+ </aside>
+
+ <main>
+  <div class="tabs" id="tabs"></div>
+  <div class="bar">
+   <button class="pill ghost" id="prev">&larr; back</button>
+   <button class="pill" id="next">next <span class="ar">&rarr;</span></button>
+   <button class="pill ghost" id="auto">play step by step</button>
+   <span class="sp"></span>
+   <button class="pill ghost" id="codebtn">&lt;/&gt; show code</button>
+  </div>
+  <div id="out"></div>
+ </main>
+ </div>
+</section>
+
+<script>
+// ===================================================================
+//  BACKEND  -  every function below is real code that runs the search.
+//  The "show code" panel prints these functions using fn.toString().
+// ===================================================================
+const P = 2147483647; // prime 2^31 - 1
+
+function clean(text) {
+  // lower-case, replace everything except letters/digits by a space, split into words
+  return text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+}
+
+function shingles(text, k) {
+  const words = clean(text), set = new Set();           // Set = no duplicates
+  if (words.length < k) { if (words.length) set.add(words.join(' ')); return set; }
+  for (let i = 0; i + k <= words.length; i++)
+    set.add(words.slice(i, i + k).join(' '));           // k consecutive words
+  return set;
+}
+
+function fnv(str) {                                      // FNV-1a: string -> integer < P
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % P;
+}
+
+function mulmod(a, x) {                                  // (a * x) mod P without overflow
+  const hi = x >>> 16, lo = x & 65535;                   // split x into two 16-bit halves
+  return (((a * hi) % P) * 65536 + a * lo) % P;
+}
+
+let seed = 12345;
+function rnd() { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+
+function makeHashes(n) {                                 // n random hash functions h(x)=(a*x+b) mod P
+  seed = 12345;                                          // fixed seed: same result every run
+  const fns = [];
+  for (let i = 0; i < n; i++)
+    fns.push([1 + Math.floor(rnd() * (P - 2)), Math.floor(rnd() * (P - 1))]);
+  return fns;
+}
+
+function minhash(set, fns) {                             // signature = one minimum per hash function
+  const xs = [...set].map(fnv);                          // shingle -> integer
+  if (!xs.length) return fns.map(() => null);
+  return fns.map(([a, b]) => {
+    let min = Infinity;
+    for (const x of xs) {
+      const v = (mulmod(a, x) + b) % P;                  // h_i(x)
+      if (v < min) min = v;
+    }
+    return min;
+  });
+}
+
+function bandKey(sig, band, r) {                         // the r values of one band, as a string key
+  return sig.slice(band * r, (band + 1) * r).join(',');
+}
+
+function lsh(sigs, b, r) {
+  const buckets = [], cand = new Set();                  // one hash table per band, set of pairs
+  for (let band = 0; band < b; band++) {
+    const table = new Map();                             // key -> list of document ids
+    sigs.forEach((sig, doc) => {
+      if (sig.some(value => value === null)) return;
+      const key = bandKey(sig, band, r);
+      if (!table.has(key)) table.set(key, []);
+      table.get(key).push(doc);                          // same key = same bucket
+    });
+    buckets.push(table);
+    for (const group of table.values())                  // every pair inside a bucket is a candidate
+      for (let x = 0; x < group.length; x++)
+        for (let y = x + 1; y < group.length; y++)
+          cand.add(group[x] + '-' + group[y]);
+  }
+  return { buckets, cand };
+}
+
+function jaccard(A, B) {                                 // |A ∩ B| / |A ∪ B|
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  const union = A.size + B.size - inter;
+  return union ? inter / union : 0;
+}
+
+function est(sigA, sigB) {                               // MinHash estimate of Jaccard
+  if (!sigA.length || sigA.some(value => value === null) || sigB.some(value => value === null)) return 0;
+  let same = 0;
+  for (let i = 0; i < sigA.length; i++) if (sigA[i] === sigB[i]) same++;
+  return same / sigA.length;
+}
+
+function verify(cand, sh, sigs) {                        // exact Jaccard only for candidate pairs
+  return [...cand]
+    .map(c => { const [i, j] = c.split('-').map(Number); return [i, j, jaccard(sh[i], sh[j]), est(sigs[i], sigs[j])]; })
+    .sort((a, b) => b[2] - a[2]);                        // best match first
+}
+
+function bruteForce(sh) {                                // what we avoid: every possible pair
+  const all = [];
+  for (let i = 0; i < sh.length; i++)
+    for (let j = i + 1; j < sh.length; j++) all.push([i, j, jaccard(sh[i], sh[j])]);
+  return all;
+}
+
+function pCand(s, b, r) {                                // probability a pair with similarity s becomes a candidate
+  return 1 - Math.pow(1 - Math.pow(s, r), b);
+}
+
+function query(text, fns, buckets, sh, k, r) {           // check ONE new document against the stored buckets
+  const mine = shingles(text, k), sig = minhash(mine, fns), hits = new Map();
+  buckets.forEach((table, band) => {
+    const group = table.get(bandKey(sig, band, r));      // O(1) hash lookup per band
+    if (group) group.forEach(d => { if (!hits.has(d)) hits.set(d, []); hits.get(d).push(band + 1); });
+  });
+  return [...hits].map(([d, bands]) => ({ d, bands, j: jaccard(mine, sh[d]) })).sort((a, b) => b.j - a.j);
+}
+
+// ===================================================================
+//  FRONT END
+// ===================================================================
+const SAMPLE = [
+ ['sample 1 - data structures', 'Data structures are important for efficient programming and every student should learn them well.'],
+ ['sample 2 - data structures (reworded)', 'Efficient programming depends on good data structures and every student should learn them well.'],
+ ['sample 3 - data structures (edited)', 'Data structures are important for efficient programming and every student must learn them well.'],
+ ['sample 4 - hash table', 'A hash table stores key value pairs and gives constant time lookup on average for most operations.'],
+ ['sample 5 - hash table (edited)', 'Hash tables store key value pairs and give constant time lookup on average for most operations.'],
+ ['sample 6 - monsoon', 'The monsoon season brings heavy rain to the western coast of India every year between June and September.'],
+ ['sample 7 - search trees', 'Binary search trees keep elements sorted so that searching inserting and deleting take logarithmic time when balanced.'],
+ ['sample 8 - monsoon (reworded)', 'Heavy rain arrives on the western coast of India every year between June and September with the monsoon season.']
+].map(([name, text]) => ({ name, text }));
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+let docs = [], S = null, step = 7, timer = null, showCode = false, dirty = false;
+const COLORS = ['#e4572e', '#2e9e5b', '#3b5bdb', '#f08c00', '#9c36b5', '#0e9f8e', '#a0522d', '#7c8a00', '#d6336c', '#1c3a6e'];
+const TABS = ['Documents', 'Shingles', 'MinHash', 'Bands', 'Buckets', 'Verify', 'Results'];
+const FN = { clean, shingles, fnv, mulmod, makeHashes, minhash, bandKey, lsh, jaccard, est, verify, bruteForce, pCand, query };
+
+const INFO = [
+ { t: 'Input and cleaning', fns: ['clean'], pre: '',
+   what: 'Every file becomes one document. Text is cleaned so that capital letters and punctuation do not matter.',
+   steps: ['toLowerCase() makes "Data" and "data" equal.', 'replace(/[^a-z0-9\\s]/g, " ") turns punctuation into spaces.', 'split(/\\s+/) cuts the text into an array of words; filter(Boolean) drops empty strings.'],
+   ds: 'Array of strings (the word list) &middot; array of {name, text} objects for the collection.', cx: 'O(L) for a document of L characters.' },
+ { t: 'Shingling', fns: ['shingles'], pre: '',
+   what: 'A document is turned into a SET of overlapping k-word groups (shingles). Similar documents share many shingles.',
+   steps: ['Take the cleaned word list.', 'Slide a window of k words along it: words[i .. i+k-1] joined by a space.', 'Add each window to a Set; duplicates vanish automatically.', 'Yellow chips are shingles that also occur in some other document.'],
+   ds: 'Set (hash set) &mdash; O(1) average insert and membership test.', cx: 'O(w) for w words.' },
+ { t: 'MinHash signatures', fns: ['fnv', 'mulmod', 'makeHashes', 'minhash'], pre: 'const P = 2147483647; // prime 2^31 - 1\n\n',
+   what: 'Each set of shingles is compressed to a fixed-length signature of h numbers. For one random hash function, the probability that two documents have the same minimum equals their Jaccard similarity.',
+   steps: ['fnv() converts every shingle string to an integer.', 'makeHashes(h) creates h functions h_i(x) = (a_i&middot;x + b_i) mod p from a seeded random generator.', 'minhash() applies each function to every shingle and keeps the minimum &rarr; one signature number per function.', 'mulmod() multiplies safely: JavaScript numbers are exact only to 2^53, so x is split into two 16-bit halves.', 'Counting equal positions of two signatures estimates the Jaccard similarity (function est).'],
+   ds: 'Array of h integers per document (the signature); array of [a,b] pairs for the hash family.', cx: 'O(h &middot; s) per document for s shingles.' },
+ { t: 'LSH banding', fns: ['bandKey'], pre: '',
+   what: 'The h-number signature is cut into b bands of r rows (h = b &times; r). Each band is turned into a key.',
+   steps: ['Band number i covers rows i&middot;r to (i+1)&middot;r &minus; 1.', 'slice() copies those r numbers; join(",") turns them into one string key.', 'Two documents get the same key only if all r numbers in that band are equal.', 'Probability a pair of similarity s becomes a candidate: 1 &minus; (1 &minus; s^r)^b (S-curve on the Results tab).'],
+   ds: 'Strings used as hash keys.', cx: 'O(r) per band.' },
+ { t: 'Buckets (hash tables)', fns: ['lsh'], pre: '',
+   what: 'For every band there is a hash table. A document is dropped into the bucket named by its band key. Documents sharing a bucket become candidate pairs.',
+   steps: ['One Map per band: key &rarr; list of document ids (chaining).', 'The same key means the same bucket, so look-alikes meet without being compared with all others.', 'Every pair inside a bucket is added to the candidate Set as "i-j" (set removes pairs found in several bands).', 'Buckets with only one document are skipped &mdash; they cannot form a pair.'],
+   ds: 'Map (hash table with chaining) per band &middot; Set of candidate pairs &middot; arrays as bucket lists.', cx: 'O(n &middot; h) to build all tables, plus the pairs inside buckets.' },
+ { t: 'Candidate verification', fns: ['jaccard', 'est', 'verify'], pre: '',
+   what: 'Only the candidate pairs are checked exactly. The exact Jaccard similarity decides the final label.',
+   steps: ['jaccard(A,B) counts the shingles in the intersection with Set.has (O(1) each).', 'union = |A| + |B| &minus; intersection (inclusion-exclusion).', 'est() counts equal signature positions &mdash; the cheap MinHash estimate shown beside the exact value.', 'verify() sorts pairs by similarity, highest first; labels come from your two thresholds.'],
+   ds: 'Set lookups &middot; array sorted with Array.sort (comparison sort).', cx: 'O(c &middot; s) for c candidate pairs, instead of O(n&sup2; &middot; s).' },
+ { t: 'Results, search and check', fns: ['pCand', 'bruteForce', 'query'], pre: '',
+   what: 'Summary of what LSH saved, plus two ways to search: pick a stored document, or check a brand-new one.',
+   steps: ['bruteForce() is the baseline: n(n&minus;1)/2 comparisons. We run it only to measure recall.', 'Recall = true similar pairs that LSH also found &divide; all true similar pairs.', 'query() hashes the new document with the SAME h functions, computes its band keys and looks each one up in the stored Maps &mdash; no scan of the collection.', 'Candidates found that way are verified with exact Jaccard and ranked.'],
+   ds: 'Map lookups (O(1) per band) &middot; canvas for the S-curve.', cx: 'query: O(h &middot; s + b + candidates).' }
+];
+
+function params() {
+  const h = +$('h').value; let b = +$('b').value, best = 1;
+  for (let d = 1; d <= h; d++) if (h % d === 0 && Math.abs(d - b) < Math.abs(best - b)) best = d;
+  b = best;
+  return { k: +$('k').value, h, b, r: h / b, t1: +$('t1').value / 100, t2: +$('t2').value / 100 };
+}
+function labelOf(j, p) { return j >= p.t1 ? ['Near duplicate', 'dup'] : j >= p.t2 ? ['Similar', 'sim'] : ['Not similar', 'no']; }
+const ttl = i => docs[i] ? docs[i].name : 'doc ' + (i + 1);
+
+function compute() {
+  const p = params();
+  $('kv').textContent = p.k; $('hv').textContent = p.h; $('bv').textContent = p.b; $('rv').textContent = p.r;
+  $('t1v').textContent = Math.round(p.t1 * 100); $('t2v').textContent = Math.round(p.t2 * 100);
+  const fns = makeHashes(p.h), texts = docs.map(d => d.text);
+  const sh = texts.map(t => shingles(t, p.k)), sigs = sh.map(s => minhash(s, fns));
+  const L = lsh(sigs, p.b, p.r), n = docs.length, total = n * (n - 1) / 2;
+  let t0 = performance.now(); const truth = bruteForce(sh); const tBrute = performance.now() - t0;
+  t0 = performance.now(); const scored = verify(L.cand, sh, sigs); const tLsh = performance.now() - t0;
+  const trueSim = truth.filter(t => t[2] >= p.t2), found = trueSim.filter(t => L.cand.has(t[0] + '-' + t[1])).length;
+  S = { p, fns, sh, sigs, L, scored, total, tBrute, tLsh, recall: trueSim.length ? found / trueSim.length : 1, trueSim: trueSim.length, n };
+  dirty = false;
+}
+
+// ---------- document list ----------
+function renderList() {
+  $('dl').innerHTML = docs.map((d, i) => `<li><span title="${esc(d.name)}">${i + 1}. ${esc(d.name)}</span><em>${clean(d.text).length} words</em><button data-i="${i}" title="remove">&times;</button></li>`).join('');
+  $('dl').querySelectorAll('button').forEach(b => b.onclick = () => { docs.splice(+b.dataset.i, 1); changed(); });
+  $('msg').textContent = docs.length < 2 ? 'add at least 2 documents to compare.' : docs.length + ' documents ready. ' + (docs.length * (docs.length - 1) / 2) + ' possible pairs.';
+}
+function changed() { renderList(); dirty = true; S = null; render(); }
+function addDoc(name, text) { if (clean(text).length) docs.push({ name, text }); else alert('"' + name + '" has no readable text and was skipped.'); }
+async function addFiles(files) {
+  for (const f of files) {
+    if (f.size > 2e6) { alert(f.name + ' is larger than 2 MB and was skipped.'); continue; }
+    if (/\.(pdf|docx?|pptx?|xlsx?|png|jpe?g|zip)$/i.test(f.name)) { alert(f.name + ': only plain-text files (.txt, .md, .csv) can be read. Save it as .txt first.'); continue; }
+    addDoc(f.name, await f.text());
+  }
+  changed();
+}
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+$('addp').onclick = () => { const t = $('paste').value.trim(); if (!t) return; addDoc('pasted text ' + (docs.length + 1), t); $('paste').value = ''; changed(); };
+$('sample').onclick = () => { docs = SAMPLE.map(d => ({ ...d })); changed(); run(7); };
+$('clear').onclick = () => { docs = []; changed(); };
+
+// ---------- run + navigation ----------
+function run(go) {
+  stopAuto();
+  if (docs.length < 2) { $('msg').textContent = 'add at least 2 documents to compare.'; return; }
+  compute(); step = go || 7; render();
+  document.querySelector('main').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('find').onclick = () => run(7);
+function goto(s) { step = Math.max(1, Math.min(7, s)); render(); }
+$('prev').onclick = () => { stopAuto(); goto(step - 1); };
+$('next').onclick = () => { stopAuto(); goto(step + 1); };
+$('codebtn').onclick = () => { showCode = !showCode; render(); };
+function stopAuto() { clearInterval(timer); timer = null; $('auto').textContent = 'play step by step'; }
+$('auto').onclick = () => {
+  if (timer) { stopAuto(); return; }
+  if (!S) { if (docs.length < 2) return; compute(); }
+  $('auto').textContent = 'pause'; step = 1; render();
+  timer = setInterval(() => { if (step < 7) goto(step + 1); else stopAuto(); }, 2800);
+};
+['k', 'h', 'b', 't1', 't2'].forEach(id => $(id).oninput = () => {
+  if (id === 't1' && +$('t2').value > +$('t1').value) $('t2').value = $('t1').value;
+  if (id === 't2' && +$('t2').value > +$('t1').value) $('t1').value = $('t2').value;
+  if (docs.length >= 2) { compute(); render(); } else compute2();
+});
+function compute2() { const p = params(); $('kv').textContent = p.k; $('hv').textContent = p.h; $('bv').textContent = p.b; $('rv').textContent = p.r; $('t1v').textContent = Math.round(p.t1 * 100); $('t2v').textContent = Math.round(p.t2 * 100); }
+
+// ---------- code panel ----------
+function hl(src) {
+  const e = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return e.replace(/(\/\/[^\n]*)|\b(function|const|let|return|for|of|if|else|new|in)\b|\b(\d+)\b/g,
+    (m, c, k, n) => c ? `<i class="c">${c}</i>` : k ? `<i class="k">${k}</i>` : `<i class="n">${n}</i>`);
+}
+function codePanel(i) {
+  const f = INFO[i - 1];
+  const srcs = f.fns.map(n => `<h4>${n}()</h4><pre>${hl((n === f.fns[0] ? f.pre : '') + FN[n].toString())}</pre>`).join('');
+  return `<div class="code"><div>${srcs}</div><div class="expl"><h4>how it works</h4><p>${f.what}</p><ol>${f.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+   <p><b>Data structure:</b> ${f.ds}</p><p><b>Time:</b> ${f.cx}</p><h4>live trace (this run)</h4><div class="trace">${trace(i)}</div></div></div>`;
+}
+function trace(i) {
+  const p = S.p, a = esc(ttl(0));
+  if (i === 1) { const w = clean(docs[0].text); return `clean("${esc(docs[0].text.slice(0, 50))}...")<br>&rarr; [${w.slice(0, 8).map(x => `"${esc(x)}"`).join(', ')}${w.length > 8 ? ', ...' : ''}]<br>${w.length} words in <u>${a}</u>`; }
+  if (i === 2) { const s = [...S.sh[0]]; return `shingles(${a}, k=${p.k})<br>&rarr; Set of <u>${s.length}</u> shingles<br>first three: ${s.slice(0, 3).map(x => `"${esc(x)}"`).join(', ')}`; }
+  if (i === 3) {
+    const s = [...S.sh[0]], xs = s.map(fnv), [A, B] = S.fns[0], v = xs.map(x => (mulmod(A, x) + B) % P), m = Math.min(...v);
+    return `h1: a=${A}, b=${B}<br>` + s.slice(0, 4).map((t, j) => `fnv("${esc(t)}") = ${xs[j]} &rarr; h1(x) = ${v[j]}`).join('<br>') + `<br>...<br>minimum over ${s.length} shingles = <u>${m}</u> &rarr; signature[0] of ${a}<br>(${p.h} such minima make the signature; signature[0] stored = ${S.sigs[0][0]})`;
+  }
+  if (i === 4) return `r = ${p.r} rows per band, b = ${p.b} bands<br>band 1 key of ${a}: <u>${esc(bandKey(S.sigs[0], 0, p.r))}</u><br>band 1 key of ${esc(ttl(1))}: <u>${esc(bandKey(S.sigs[1], 0, p.r))}</u><br>same key? ${bandKey(S.sigs[0], 0, p.r) === bandKey(S.sigs[1], 0, p.r) ? '<u>yes &rarr; same bucket</u>' : 'no &rarr; different buckets'}`;
+  if (i === 5) { const keys = S.L.buckets.reduce((s, m) => s + m.size, 0); let shared = 0; S.L.buckets.forEach(m => { for (const g of m.values()) if (g.length > 1) shared++; });
+    return `${p.b} hash tables (Map), ${S.n} documents inserted in each<br>total keys: ${keys}<br>buckets with 2+ documents: <u>${shared}</u><br>candidate pairs after de-duplication: <u>${S.scored.length}</u> of ${S.total} possible`; }
+  if (i === 6) { if (!S.scored.length) return 'no candidate pairs, nothing to verify.'; const [x, y, J, E] = S.scored[0], inter = [...S.sh[x]].filter(t => S.sh[y].has(t)).length;
+    return `best pair: ${esc(ttl(x))} &harr; ${esc(ttl(y))}<br>|A| = ${S.sh[x].size}, |B| = ${S.sh[y].size}, |A&cap;B| = ${inter}<br>union = ${S.sh[x].size} + ${S.sh[y].size} &minus; ${inter} = ${S.sh[x].size + S.sh[y].size - inter}<br>exact Jaccard = <u>${J.toFixed(3)}</u><br>signature positions equal: ${Math.round(E * p.h)} / ${p.h} &rarr; estimate <u>${E.toFixed(3)}</u>`; }
+  const t = p.t2; return `pCand(${t.toFixed(2)}, b=${p.b}, r=${p.r}) = <u>${pCand(t, p.b, p.r).toFixed(3)}</u><br>pCand(${p.t1.toFixed(2)}, b=${p.b}, r=${p.r}) = <u>${pCand(p.t1, p.b, p.r).toFixed(3)}</u><br>brute force: ${S.total} pairs &middot; LSH: ${S.scored.length} pairs<br>recall: ${S.recall * 100 | 0}% of ${S.trueSim} true similar pairs`;
+}
+
+// ---------- stage renderers ----------
+function render() {
+  $('tabs').innerHTML = TABS.map((n, i) => `<button class="${i === 6 ? 'res ' : ''}${i + 1 === step ? 'on' : ''}" data-s="${i + 1}">${i < 6 ? (i + 1) + ' ' : ''}${n}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { stopAuto(); goto(+b.dataset.s); });
+  $('codebtn').classList.toggle('on', showCode); $('codebtn').innerHTML = showCode ? '&lt;/&gt; hide code' : '&lt;/&gt; show code';
+  $('prev').disabled = step <= 1; $('next').disabled = step >= 7;
+  const o = $('out');
+  if (docs.length < 2) { o.innerHTML = '<div class="empty">&larr; upload or paste at least two documents,<br>then press <b>find similar documents</b>.<br><br><button class="pill" onclick="$(\'sample\').click()">try with sample documents <span class="ar">&#8599;</span></button></div>'; return; }
+  if (!S) { o.innerHTML = '<div class="empty">documents changed &mdash; press <b>find similar documents</b>.</div>'; return; }
+  const p = S.p; let h = '';
+  if (step === 1) h = `<div class="card"><h2>1 &middot; input documents</h2><div class="docs">${docs.map((d, i) => `<div class="doc" style="animation-delay:${i * 60}ms"><b>${i + 1}. ${esc(d.name)}</b><br>${esc(d.text.slice(0, 220))}${d.text.length > 220 ? '...' : ''}</div>`).join('')}</div></div>`;
+  if (step === 2) h = `<div class="card"><h2>2 &middot; shingles (k=${p.k}-word groups; each document becomes a set)</h2><p class="hint">Yellow chips are shingles that also appear in another document.</p><div class="docs">${S.sh.map((s, i) => `<div class="doc"><b>${i + 1}. ${esc(ttl(i))}</b> &middot; ${s.size} shingles<br>${[...s].slice(0, 14).map((c, j) => { const sh = S.sh.some((o, x) => x !== i && o.has(c)); return `<span class="chip ${sh ? 'shared' : ''}" style="animation-delay:${j * 50}ms">${esc(c)}</span>`; }).join('')}${s.size > 14 ? '<span class="hint"> ...</span>' : ''}</div>`).join('')}</div></div>`;
+  if (step === 3) { const rows = Math.min(p.h, 12);
+    h = `<div class="card"><h2>3 &middot; MinHash signatures (${p.h} numbers per document; first ${rows} shown)</h2><p class="hint">Each cell = the smallest hash value over all shingles, for hash function h<sub>i</sub>(x)=(a&middot;x+b) mod p. Similar documents have many equal cells in a row.</p>
+     <div class="tw"><table><tr><th></th>${docs.map((_, i) => `<th>${i + 1}</th>`).join('')}</tr>${Array.from({ length: rows }, (_, r) => `<tr><th>h${r + 1}</th>${S.sigs.map((s, i) => `<td class="fill" style="animation-delay:${r * 100 + i * 20}ms">${s[r]}</td>`).join('')}</tr>`).join('')}</table></div>${legend()}</div>`; }
+  if (step === 4) h = `<div class="card"><h2>4 &middot; banding: ${p.h} rows split into ${p.b} bands of ${p.r} rows</h2><p class="hint">Each colour is one band (last digits of the ${p.r} values shown). Two documents collide in a band only if all ${p.r} values match.</p>
+     <div class="tw"><table><tr><th>band</th>${docs.map((_, i) => `<th>${i + 1}</th>`).join('')}</tr>${Array.from({ length: p.b }, (_, bi) => `<tr><th style="background:${COLORS[bi % 10]};color:#fff">B${bi + 1}</th>${S.sigs.map((s, i) => `<td class="fill" style="border-color:${COLORS[bi % 10]};animation-delay:${bi * 70}ms">${s.slice(bi * p.r, (bi + 1) * p.r).map(v => v % 1000).join('.')}</td>`).join('')}</tr>`).join('')}</table></div>${legend()}</div>`;
+  if (step === 5) { let bh = '', cnt = 0;
+    S.L.buckets.forEach((m, bi) => { for (const g of m.values()) if (g.length > 1) { cnt++; bh += `<span class="bucket" style="border-color:${COLORS[bi % 10]};animation-delay:${cnt * 60}ms"><b style="color:${COLORS[bi % 10]}">B${bi + 1}</b> ${g.map(d => d + 1).join(' + ')}</span>`; } });
+    h = `<div class="card"><h2>5 &middot; buckets: documents with identical band content land together</h2><p class="hint">Only buckets holding 2+ documents are shown.</p>${bh || 'no collisions'}${legend()}</div>`; }
+  if (step === 6) h = `<div class="card"><h2>6 &middot; candidate pairs, verified with exact Jaccard</h2><div class="tw"><table><tr><th>pair</th><th>shared buckets</th><th>minhash estimate</th><th>exact jaccard</th><th>label</th></tr>${S.scored.map(([i, j, e, s]) => { const [l, c] = labelOf(e, p); let sb = 0; S.L.buckets.forEach(m => { for (const g of m.values()) if (g.includes(i) && g.includes(j)) sb++; }); return `<tr><td>${i + 1} &harr; ${j + 1}</td><td>${sb}</td><td>${(s * 100).toFixed(0)}%</td><td><b>${(e * 100).toFixed(0)}%</b></td><td><span class="tag ${c}">${l}</span></td></tr>`; }).join('') || '<tr><td colspan=5>no candidates</td></tr>'}</table></div>${graph()}${legend()}</div>`;
+  if (step === 7) h = results();
+  o.innerHTML = h + (showCode ? codePanel(step) : '');
+  if (step === 7) { drawCurve(); $('q').onchange = search; search(); $('chk').onclick = checkNew; $('chkfile').onchange = async e => { const f = e.target.files[0]; if (f) { $('chktxt').value = await f.text(); } e.target.value = ''; }; }
+}
+function legend() { return `<p class="hint" style="margin-top:12px"><b>key:</b> ${docs.map((d, i) => `${i + 1} = ${esc(d.name)}`).join(' &middot; ')}</p>`; }
+function results() {
+  const p = S.p, top = S.scored.filter(x => x[2] >= p.t2).slice(0, 5);
+  return `${dirty ? '<div class="banner">documents changed since last run</div>' : ''}
+  <div class="card"><h2>most similar documents</h2>${top.length ? top.map(([i, j, e]) => { const [l, c] = labelOf(e, p); return `<div class="top"><span class="pc">${(e * 100).toFixed(0)}%</span><span style="flex:1"><b>${esc(ttl(i))}</b><br>&harr; <b>${esc(ttl(j))}</b></span><span class="tag ${c}">${l}</span></div>`; }).join('') : `<p class="hint">no pair reached ${Math.round(p.t2 * 100)}% similarity.</p>`}</div>
+  <div class="card"><h2>brute force vs LSH</h2><div class="stats">
+   <div class="stat"><big>${S.total}</big>brute-force comparisons</div><div class="stat"><big>${S.scored.length}</big>LSH candidate comparisons</div>
+   <div class="stat"><big>${S.total ? Math.round(100 - S.scored.length / S.total * 100) : 0}%</big>comparisons saved</div>
+   <div class="stat"><big>${Math.round(S.recall * 100)}%</big>recall (${S.trueSim} true pairs &ge;${Math.round(p.t2 * 100)}%)</div></div>
+   <p class="hint">At this size the timing (${S.tBrute.toFixed(2)} ms vs ${S.tLsh.toFixed(2)} ms) is not meaningful; the saving grows with n because brute force is n(n-1)/2.</p>
+   <canvas id="cv" width="560" height="240"></canvas></div>
+  <div class="card"><h2>closest matches for a stored document</h2><select id="q">${docs.map((d, i) => `<option value="${i}">${i + 1}. ${esc(d.name)}</option>`).join('')}</select><div id="res"></div></div>
+  <div class="card"><h2>check a new document</h2><p class="hint">Paste text or load a file. It is hashed with the same functions and looked up in the buckets above &mdash; it is not added to the collection.</p>
+   <textarea id="chktxt" placeholder="paste the document to check..."></textarea>
+   <div class="row"><button class="pill" id="chk">check against collection <span class="ar">&#8594;</span></button><label class="pill ghost" style="margin:0">load file<input type="file" id="chkfile" accept=".txt,.md,.csv,text/*" hidden></label></div><div id="chkres" style="margin-top:12px"></div></div>`;
+}
+function graph() {
+  const n = docs.length, R = 110, cx = 150, cy = 130, pos = i => [cx + R * Math.cos(2 * Math.PI * i / n - Math.PI / 2), cy + R * Math.sin(2 * Math.PI * i / n - Math.PI / 2)];
+  const ln = S.scored.map(([i, j, e], k) => { const [x1, y1] = pos(i), [x2, y2] = pos(j), c = e >= S.p.t1 ? '#161718' : e >= S.p.t2 ? '#f08c00' : '#bbb';
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="3" stroke-dasharray="300" stroke-dashoffset="300"><animate attributeName="stroke-dashoffset" from="300" to="0" dur=".8s" begin="${k * .3}s" fill="freeze"/></line>`; }).join('');
+  const nd = docs.map((_, i) => { const [x, y] = pos(i); return `<circle cx="${x}" cy="${y}" r="15" fill="#fff" stroke="#161718" stroke-width="1.5"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700">${i + 1}</text>`; }).join('');
+  return `<h3>candidate graph</h3><p class="hint">Each line joins two documents that shared a bucket. black = near duplicate, orange = similar, grey = not similar.</p><svg viewBox="0 0 300 260" width="340">${ln}${nd}</svg>`;
+}
+function search() {
+  const q = +$('q').value, p = S.p, m = S.scored.filter(x => x[0] === q || x[1] === q).map(x => [x[0] === q ? x[1] : x[0], x[2]]);
+  $('res').innerHTML = m.length ? `<div class="tw"><table>${m.map(([d, j]) => { const [l, c] = labelOf(j, p); return `<tr><td>${esc(ttl(d))}</td><td>${(j * 100).toFixed(0)}%</td><td><span class="tag ${c}">${l}</span></td></tr>`; }).join('')}</table></div>` : '<p class="hint">no similar documents found via LSH buckets.</p>';
+}
+function checkNew() {
+  const t = $('chktxt').value.trim(), p = S.p;
+  if (!clean(t).length) { $('chkres').innerHTML = '<p class="hint">paste some text first.</p>'; return; }
+  const r = query(t, S.fns, S.L.buckets, S.sh, p.k, p.r);
+  $('chkres').innerHTML = r.length ? `<div class="tw"><table><tr><th>document</th><th>buckets hit</th><th>exact jaccard</th><th>label</th></tr>${r.map(x => { const [l, c] = labelOf(x.j, p); return `<tr><td>${esc(ttl(x.d))}</td><td>${x.bands.map(b => 'B' + b).join(' ')}</td><td><b>${(x.j * 100).toFixed(0)}%</b></td><td><span class="tag ${c}">${l}</span></td></tr>`; }).join('')}</table></div>` : '<p class="hint">no document shares a bucket with it &mdash; nothing similar in the collection.</p>';
+}
+function drawCurve() {
+  const c = $('cv'), g = c.getContext('2d'), p = S.p, W = c.width, H = c.height, m = 34;
+  g.clearRect(0, 0, W, H); g.strokeStyle = '#bbb'; g.strokeRect(m, 10, W - m - 10, H - m - 10); g.font = '11px sans-serif'; g.fillStyle = '#444';
+  g.fillText('true Jaccard similarity s', W / 2 - 50, H - 4); g.fillText('P(candidate) = 1-(1-s^r)^b   (b=' + p.b + ', r=' + p.r + ')', m + 8, 24);
+  g.strokeStyle = '#161718'; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= 100; i++) { const s = i / 100, X = m + s * (W - m - 10), Y = 10 + (1 - pCand(s, p.b, p.r)) * (H - m - 10); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke();
+  g.setLineDash([4, 4]); g.lineWidth = 1; [p.t2, p.t1].forEach((t, i) => { g.strokeStyle = i ? '#e4572e' : '#f08c00'; const X = m + t * (W - m - 10); g.beginPath(); g.moveTo(X, 10); g.lineTo(X, H - m); g.stroke(); }); g.setLineDash([]);
+  for (let i = 0; i <= 5; i++) g.fillText((i / 5).toFixed(1), m + i / 5 * (W - m - 10) - 8, H - m + 13);
+}
+
+docs = SAMPLE.map(d => ({ ...d }));
+renderList(); compute(); render();
+</script></body></html>
